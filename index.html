@@ -1,0 +1,1511 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Mini Billiards Game</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            background-color: #2a2a2a;
+            color: #fff;
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            overflow: hidden;
+            touch-action: none;
+            /* Prevent touch scrolling */
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        #game-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            aspect-ratio: 2/1;
+            background-color: #1a5c1a;
+            border: 10px solid #8B4513;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.5);
+            overflow: hidden;
+        }
+
+        #rotation-hint {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            padding: 15px 25px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+            z-index: 100;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+
+        #ui {
+            position: absolute;
+            top: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            justify-content: center;
+            gap: 50px;
+            z-index: 5;
+        }
+
+        .ui-element {
+            background-color: rgba(0, 0, 0, 0.7);
+            padding: 4px 8px;
+            border-radius: 4px;
+            color: white;
+            font-weight: bold;
+            pointer-events: auto;
+            display: inline-block;
+            font-size: 12px;
+        }
+
+        #power-meter {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 200px;
+            height: 20px;
+            background-color: rgba(0, 0, 0, 0.7);
+            border: 1px solid #fff;
+            border-radius: 10px;
+            overflow: hidden;
+            display: none;
+        }
+
+        #power-fill {
+            height: 100%;
+            width: 0%;
+            background-color: #ff0;
+            transition: width 0.1s;
+        }
+
+        #power-percentage {
+            position: absolute;
+            bottom: 45px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #fff;
+            font-weight: bold;
+            font-size: 14px;
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+            display: none;
+        }
+
+        #controls {
+            position: absolute;
+            bottom: 5px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: row;
+            gap: 40px;
+            z-index: 5;
+        }
+        
+        #controls button {
+            background-color: rgba(0, 0, 0, 0.7);
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+            font-size: 12px;
+        }
+
+        #start-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 100;
+            max-width: 400px;
+        }
+
+        #start-screen h2 {
+            margin-top: 0;
+            color: #4CAF50;
+        }
+
+        #start-screen p {
+            margin-bottom: 20px;
+            line-height: 1.5;
+        }
+
+        #start-screen button {
+            margin: 5px;
+        }
+
+        #pause-screen {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.9);
+            padding: 30px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 100;
+            display: none;
+        }
+
+        #pause-screen h2 {
+            margin-top: 0;
+            color: #FFD700;
+        }
+
+        #debug-toggle {
+            background-color: #9C27B0;
+            margin-top: 10px;
+        }
+
+        #debug-toggle:hover {
+            background-color: #7B1FA2;
+        }
+
+        button {
+            background-color: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: background-color 0.3s;
+        }
+
+        button:hover {
+            background-color: #45a049;
+        }
+
+        #message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            display: none;
+        }
+
+        #message h2 {
+            margin-top: 0;
+        }
+
+        #message button {
+            margin-top: 15px;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="game-container">
+        <canvas id="game-canvas"></canvas>
+        <div id="ui">
+            <div class="ui-element">
+                <span id="shot-counter">Shots: 0</span>
+            </div>
+            <div class="ui-element">
+                <span id="balls-remaining">Balls: 8</span>
+            </div>
+        </div>
+        <div id="power-meter">
+            <div id="power-fill"></div>
+        </div>
+        <div id="power-percentage">0%</div>
+        <div id="controls">
+            <button id="reset-btn">Reset Game</button>
+            <button id="mute-btn">Mute: OFF</button>
+        </div>
+        <div id="start-screen">
+            <h2>Mini Billiards</h2>
+            <p>Drag to aim and shoot. Pocket all colored balls and the black ball to win!</p>
+            <p>Controls: Drag to aim, Tap to shoot | P: Pause | M: Mute | R: Reset</p>
+            <button id="play-btn">Play</button>
+            <button id="instructions-btn">Instructions</button>
+        </div>
+
+        <div id="pause-screen">
+            <h2>Game Paused</h2>
+            <p>Press P to resume</p>
+            <button id="resume-btn">Resume</button>
+            <button id="restart-btn">Restart</button>
+            <button id="debug-toggle">Debug Mode: OFF</button>
+        </div>
+
+        <div id="message">
+            <h2 id="message-title"></h2>
+            <p id="message-text"></p>
+            <button id="message-btn">Play Again</button>
+        </div>
+
+        <div id="rotation-hint">
+            <p>Please rotate your device for the best experience</p>
+        </div>
+    </div>
+
+    
+    <footer> <h2>All rigths reserved © 2025 Eng .yassa hanna cyber security Engineer</h2> </footer> <div class="inner" style="height: auto !important;"> <div style="padding-bottom: 5px; text-align: center; height: auto !important;"> <script async="" src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js"></script> <ins class="adsbygoogle" style="display: block; height: 50px;" data-ad-client="ca-pub-9923923596607037" data-ad-slot="2757532532" data-ad-format="auto" data-full-width-responsive="true" data-adsbygoogle-status="done" data-ad-status="filled"><div id="aswift_1_host" style="border: none; height: 150px; width: 779px; margin: 0px; padding: 0px; position: relative; visibility: visible; background-color: transparent; display: inline-block; overflow: visible;"><iframe id="aswift_1" name="aswift_1" browsingtopics="true" style="left:0;position:absolute;top:0;border:0;width:779px;height:280px;min-height:auto;max-height:none;min-width:auto;max-width:none;" sandbox="allow-forms allow-popups allow-popups-to-escape-sandbox allow-same-origin allow-scripts allow-top-navigation-by-user-activation" width="779" height="150" frameborder="0" marginwidth="0" marginheight="0" vspace="0" hspace="0" allowtransparency="true" scrolling="no" allow="attribution-reporting; run-ad-auction" src="https://googleads.g.doubleclick.net/pagead/ads?client=ca-pub-9923923596607037&amp;output=html&amp;h=280&amp;slotname=2757532532&amp;adk=2870123636&amp;adf=480026053&amp;pi=t.ma~as.2757532532&amp;w=779&amp;fwrn=4&amp;fwrnh=100&amp;lmt=1756293650&amp;rafmt=1&amp;format=779x280&amp;url=https%3A%2F%2Fwww.awwwards.com%2Fwebsites%2Fe-commerce%2F&amp;fwr=0&amp;fwrattr=true&amp;rpe=1&amp;resp_fmts=3&amp;wgl=1&amp;aieuf=1&amp;uach=WyJXaW5kb3dzIiwiMTAuMC4wIiwieDg2IiwiIiwiMTM3LjAuNzE1MS4xMDMiLG51bGwsMCxudWxsLCI2NCIsW1siR29vZ2xlIENocm9tZSIsIjEzNy4wLjcxNTEuMTAzIl0sWyJDaHJvbWl1bSIsIjEzNy4wLjcxNTEuMTAzIl0sWyJOb3QvQSlCcmFuZCIsIjI0LjAuMC4wIl1dLDBd&amp;abgtt=6&amp;dt=1756293649797&amp;bpp=10&amp;bdt=249&amp;idt=804&amp;shv=r20250825&amp;mjsv=m202508250101&amp;ptt=9&amp;saldr=aa&amp;abxe=1&amp;cookie=ID%3D93e6b4511e9b5e98%3AT%3D1756293390%3ART%3D1756293390%3AS%3DALNI_MYLnjgJb1Vu9a-fdE6ygRwDpDNedg&amp;gpic=UID%3D0000126cbd2d1487%3AT%3D1756293390%3ART%3D1756293390%3AS%3DALNI_Maqf8FoJro0ewoeGGlOMujDo6WD5Q&amp;eo_id_str=ID%3Dcb2aea8c7083bc2c%3AT%3D1756293390%3ART%3D1756293390%3AS%3DAA-Afja7uxMQKTeIHTvIj4xB4dKM&amp;prev_fmts=0x0&amp;nras=1&amp;correlator=5801430372408&amp;frm=20&amp;pv=1&amp;u_tz=180&amp;u_his=4&amp;u_h=864&amp;u_w=1536&amp;u_ah=824&amp;u_aw=1536&amp;u_cd=24&amp;u_sd=1.25&amp;dmc=8&amp;adx=24&amp;ady=478&amp;biw=812&amp;bih=738&amp;scr_x=0&amp;scr_y=0&amp;eid=31094299%2C95362656%2C95366795%2C95368289%2C95369704%2C95369799%2C95370343%2C31094289%2C95359265%2C95369791&amp;oid=2&amp;pvsid=8874988829410015&amp;tmod=919146401&amp;uas=0&amp;nvt=3&amp;ref=https%3A%2F%2Fwww.google.com%2F&amp;fc=1920&amp;brdim=0%2C0%2C0%2C0%2C1536%2C0%2C1536%2C824%2C827%2C738&amp;vis=1&amp;rsz=%7C%7CEe%7C&amp;abl=CS&amp;pfx=0&amp;fu=128&amp;bc=31&amp;bz=1.86&amp;td=1&amp;tdf=2&amp;psd=W251bGwsbnVsbCxudWxsLDNd&amp;nt=1&amp;ifi=2&amp;uci=a!2&amp;fsb=1&amp;dtd=819" data-google-container-id="a!2" tabindex="0" title="Advertisement" aria-label="Advertisement" data-google-query-id="CPis99nvqo8DFUBD9ggd3ogNPQ" data-load-complete="true" data-gtm-yt-inspected-19="true"></iframe></div></ins> <script> (adsbygoogle = window.adsbygoogle || []).push({}); </script> </div> </div>
+    
+
+    <script>
+        // Game constants
+        const TABLE_WIDTH = 800;
+        const TABLE_HEIGHT = 400;
+        const BALL_RADIUS = 15;
+        const POCKET_RADIUS = 25;
+        const FRICTION = 0.992; // Reduced friction for more realistic ball movement
+        const RESTITUTION = 0.97; // Increased restitution for more bouncy collisions
+        const MAX_POWER = 20; // Maximum shot power
+        const CUSHION_WIDTH = 30; // Width of table cushions
+
+        // Game state
+        const GAME_STATE = {
+            AIMING: 'AIMING',
+            SIMULATING: 'SIMULATING',
+            PAUSED: 'PAUSED'
+        };
+
+        // Ball types
+        const BALL_TYPES = {
+            CUE: 'cue',
+            SOLID: 'solid',
+            STRIPE: 'stripe',
+            BLACK: 'black'
+        };
+
+        // Ball colors
+        const BALL_COLORS = {
+            cue: '#FFFFFF',
+            1: '#FFD700', // Gold
+            2: '#0000FF', // Blue
+            3: '#FF0000', // Red
+            4: '#800080', // Purple
+            5: '#FFA500', // Orange
+            6: '#008000', // Green
+            7: '#8B4513', // Brown
+            black: '#000000', // Black
+            stripe: '#FFFFFF' // White stripes
+        };
+
+        // Sound effects (base64 encoded simple beeps)
+        const SOUNDS = {
+            cueHit: 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA',
+            ballHit: 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA',
+            cushion: 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA',
+            pocket: 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQQAAAAA'
+        };
+
+        // Game variables
+        let canvas, ctx;
+        let balls = [];
+        let pockets = [];
+        let gameState = GAME_STATE.AIMING;
+        let shotCount = 0;
+        let isMuted = false;
+        let isAiming = false;
+        let aimStartX, aimStartY;
+        let aimEndX, aimEndY;
+        let devicePixelRatio = window.devicePixelRatio || 1;
+
+        // Performance variables
+        let lastTime = 0;
+        let frameCount = 0;
+        let fps = 0;
+        let lastFpsUpdate = 0;
+        let spatialGrid = [];
+        const GRID_SIZE = BALL_RADIUS * 4;
+
+        // Debug variables
+        let showDebug = false;
+
+        // Game statistics
+        let bestShots = localStorage.getItem('billiards-best-shots') || null;
+
+        // Initialize the game
+        function init() {
+            // Get canvas and context
+            canvas = document.getElementById('game-canvas');
+            ctx = canvas.getContext('2d');
+
+            // Set up canvas for high DPI displays
+            setupCanvas();
+
+            // Create pockets
+            createPockets();
+
+            // Create balls
+            createBalls();
+
+            // Set up event listeners
+            setupEventListeners();
+
+            // Initialize debug overlay
+            initDebugOverlay();
+
+            // Start game loop
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Set up canvas for high DPI displays
+        function setupCanvas() {
+            const container = document.getElementById('game-container');
+            const rect = container.getBoundingClientRect();
+
+            // Check if viewport is too small
+            const minViewportDimension = Math.min(window.innerWidth, window.innerHeight);
+            const rotationHint = document.getElementById('rotation-hint');
+
+            if (minViewportDimension < 450) {
+                rotationHint.style.display = 'block';
+            } else {
+                rotationHint.style.display = 'none';
+            }
+
+            // Set canvas dimensions
+            canvas.width = TABLE_WIDTH * devicePixelRatio;
+            canvas.height = TABLE_HEIGHT * devicePixelRatio;
+
+            // Set canvas style dimensions
+            canvas.style.width = TABLE_WIDTH + 'px';
+            canvas.style.height = TABLE_HEIGHT + 'px';
+
+            // Scale context for high DPI displays
+            ctx.scale(devicePixelRatio, devicePixelRatio);
+        }
+
+        // Create pockets on the table
+        function createPockets() {
+            // Pocket positions (relative to table dimensions)
+            const pocketPositions = [
+                { x: CUSHION_WIDTH, y: CUSHION_WIDTH }, // Top-left
+                { x: TABLE_WIDTH / 2, y: CUSHION_WIDTH }, // Top-middle
+                { x: TABLE_WIDTH - CUSHION_WIDTH, y: CUSHION_WIDTH }, // Top-right
+                { x: CUSHION_WIDTH, y: TABLE_HEIGHT - CUSHION_WIDTH }, // Bottom-left
+                { x: TABLE_WIDTH / 2, y: TABLE_HEIGHT - CUSHION_WIDTH }, // Bottom-middle
+                { x: TABLE_WIDTH - CUSHION_WIDTH, y: TABLE_HEIGHT - CUSHION_WIDTH } // Bottom-right
+            ];
+
+            // Create pocket objects
+            pockets = pocketPositions.map(pos => ({
+                x: pos.x,
+                y: pos.y,
+                radius: POCKET_RADIUS
+            }));
+        }
+
+        // Create balls on the table
+        function createBalls() {
+            balls = [];
+
+            // Create cue ball
+            balls.push({
+                x: TABLE_WIDTH / 4,
+                y: TABLE_HEIGHT / 2,
+                vx: 0,
+                vy: 0,
+                radius: BALL_RADIUS,
+                type: BALL_TYPES.CUE,
+                color: BALL_COLORS.cue,
+                number: 0,
+                active: true
+            });
+
+            // Create triangle formation for colored balls
+            const startX = TABLE_WIDTH * 3 / 4;
+            const startY = TABLE_HEIGHT / 2;
+            const spacing = BALL_RADIUS * 2.2;
+
+            // Ball numbers and colors
+            const ballNumbers = [1, 2, 3, 4, 8, 6, 7, 5]; // 8 is the black ball
+            
+            // Define which balls are striped (9-15)
+            const stripedBalls = [9, 10, 11, 12, 13, 14, 15];
+
+            // Combine all balls in proper order
+            const allBallNumbers = [...ballNumbers, ...stripedBalls];
+            
+            // Position balls in triangle formation
+            let ballIndex = 0;
+            for (let row = 0; row < 5; row++) { // 5 rows for 15 balls
+                for (let col = 0; col <= row; col++) {
+                    if (ballIndex < allBallNumbers.length) {
+                        const x = startX + row * spacing * 0.866; // 0.866 ≈ sqrt(3)/2
+                        const y = startY + (col - row / 2) * spacing;
+
+                        const number = allBallNumbers[ballIndex];
+                        let type, color;
+                        
+                        // Determine ball type and color
+                        if (number === 8) {
+                            // Black ball (8-ball)
+                            type = BALL_TYPES.BLACK;
+                            color = BALL_COLORS[8];
+                        } else if (number > 8) {
+                            // Striped balls (9-15)
+                            type = BALL_TYPES.STRIPE;
+                            // Use solid color for stripe pattern
+                            color = BALL_COLORS[number - 8];
+                        } else {
+                            // Solid balls (1-7)
+                            type = BALL_TYPES.SOLID;
+                            color = BALL_COLORS[number];
+                        }
+                        
+                        balls.push({
+                            x: x,
+                            y: y,
+                            vx: 0,
+                            vy: 0,
+                            radius: BALL_RADIUS,
+                            type: type,
+                            color: color,
+                            stripeColor: type === BALL_TYPES.STRIPE ? BALL_COLORS.stripe : null,
+                            number: number,
+                            active: true
+                        });
+
+                        ballIndex++;
+                    }
+                }
+            }
+        }
+
+        // Set up event listeners
+        function setupEventListeners() {
+            // Mouse events
+            canvas.addEventListener('mousedown', handleMouseDown);
+            canvas.addEventListener('mousemove', handleMouseMove);
+            canvas.addEventListener('mouseup', handleMouseUp);
+            canvas.addEventListener('mouseleave', handleMouseLeave);
+
+            // Global mouse events to continue tracking outside canvas
+            document.addEventListener('mousemove', handleGlobalMouseMove);
+            document.addEventListener('mouseup', handleGlobalMouseUp);
+
+            // Touch events
+            canvas.addEventListener('touchstart', handleTouchStart);
+            canvas.addEventListener('touchmove', handleTouchMove);
+            canvas.addEventListener('touchend', handleTouchEnd);
+
+            // Button events
+            document.getElementById('reset-btn').addEventListener('click', resetGame);
+            document.getElementById('mute-btn').addEventListener('click', toggleMute);
+            document.getElementById('message-btn').addEventListener('click', resetGame);
+
+            // Start screen buttons
+            document.getElementById('play-btn').addEventListener('click', startGame);
+            document.getElementById('instructions-btn').addEventListener('click', showInstructions);
+
+            // Pause screen buttons
+            document.getElementById('resume-btn').addEventListener('click', togglePause);
+            document.getElementById('restart-btn').addEventListener('click', () => {
+                hidePauseScreen();
+                resetGame();
+            });
+            document.getElementById('debug-toggle').addEventListener('click', toggleDebug);
+
+            // Window resize event
+            window.addEventListener('resize', handleResize);
+
+            // Device orientation change event
+            window.addEventListener('orientationchange', handleOrientationChange);
+
+            // Debug toggle
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'd' || e.key === 'D') {
+                    showDebug = !showDebug;
+                    updateDebugToggle();
+                }
+
+                // Pause toggle
+                if (e.key === 'p' || e.key === 'P') {
+                    togglePause();
+                }
+
+                // Mute toggle
+                if (e.key === 'm' || e.key === 'M') {
+                    toggleMute();
+                }
+
+                // Reset game
+                if (e.key === 'r' || e.key === 'R') {
+                    resetGame();
+                }
+            });
+        }
+
+        // Handle mouse down event
+        function handleMouseDown(e) {
+            if (gameState !== GAME_STATE.AIMING) return;
+
+            const rect = canvas.getBoundingClientRect();
+            aimStartX = e.clientX - rect.left;
+            aimStartY = e.clientY - rect.top;
+            isAiming = true;
+
+            document.getElementById('power-meter').style.display = 'block';
+            document.getElementById('power-percentage').style.display = 'block';
+        }
+
+        // Handle mouse move event (canvas only)
+        function handleMouseMove(e) {
+            if (!isAiming || gameState !== GAME_STATE.AIMING) return;
+            updateMousePosition(e);
+        }
+
+        // Handle global mouse move (works outside canvas)
+        function handleGlobalMouseMove(e) {
+            if (!isAiming || gameState !== GAME_STATE.AIMING) return;
+            updateMousePosition(e);
+        }
+
+        // Update mouse position and power meter
+        function updateMousePosition(e) {
+            const rect = canvas.getBoundingClientRect();
+            // Calculate position relative to canvas even if mouse is outside
+            const x = Math.max(0, Math.min(TABLE_WIDTH, e.clientX - rect.left));
+            const y = Math.max(0, Math.min(TABLE_HEIGHT, e.clientY - rect.top));
+
+            // Set aim position regardless of mouse location
+            aimEndX = x;
+            aimEndY = y;
+
+            // Update power meter
+            const dx = aimEndX - aimStartX;
+            const dy = aimEndY - aimStartY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const power = Math.min(distance / 10, MAX_POWER);
+            const powerPercentage = Math.min(power / MAX_POWER * 100, 100);
+
+            document.getElementById('power-fill').style.width = powerPercentage + '%';
+            document.getElementById('power-percentage').textContent = Math.round(powerPercentage) + '%';
+        }
+
+        // Handle mouse up event (canvas only)
+        function handleMouseUp(e) {
+            if (!isAiming || gameState !== GAME_STATE.AIMING) return;
+            finishShot(e);
+        }
+
+        // Handle global mouse up (works outside canvas)
+        function handleGlobalMouseUp(e) {
+            if (!isAiming || gameState !== GAME_STATE.AIMING) return;
+            finishShot(e);
+        }
+
+        // Finish the shot
+        function finishShot(e) {
+            isAiming = false;
+            document.getElementById('power-meter').style.display = 'none';
+            document.getElementById('power-percentage').style.display = 'none';
+
+            const rect = canvas.getBoundingClientRect();
+            // Calculate position relative to canvas even if mouse is outside
+            const x = Math.max(0, Math.min(TABLE_WIDTH, e.clientX - rect.left));
+            const y = Math.max(0, Math.min(TABLE_HEIGHT, e.clientY - rect.top));
+
+            aimEndX = x;
+            aimEndY = y;
+
+            shootCueBall();
+        }
+
+        // Handle mouse leave event
+        function handleMouseLeave(e) {
+            // Don't cancel aiming when mouse leaves - continue tracking
+            // We'll use the document-level mousemove event to continue tracking
+        }
+
+        // Handle touch start event
+        function handleTouchStart(e) {
+            e.preventDefault();
+            if (gameState !== GAME_STATE.AIMING) return;
+
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            aimStartX = touch.clientX - rect.left;
+            aimStartY = touch.clientY - rect.top;
+            isAiming = true;
+
+            document.getElementById('power-meter').style.display = 'block';
+            document.getElementById('power-percentage').style.display = 'block';
+        }
+
+        // Handle touch move event
+        function handleTouchMove(e) {
+            e.preventDefault();
+            if (!isAiming || gameState !== GAME_STATE.AIMING) return;
+
+            const touch = e.touches[0];
+            const rect = canvas.getBoundingClientRect();
+            aimEndX = touch.clientX - rect.left;
+            aimEndY = touch.clientY - rect.top;
+
+            // Update power meter
+            const dx = aimEndX - aimStartX;
+            const dy = aimEndY - aimStartY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const power = Math.min(distance / 10, MAX_POWER);
+            const powerPercentage = Math.min(power / MAX_POWER * 100, 100);
+
+            document.getElementById('power-fill').style.width = powerPercentage + '%';
+            document.getElementById('power-percentage').textContent = Math.round(powerPercentage) + '%';
+        }
+
+        // Handle touch end event
+        function handleTouchEnd(e) {
+            e.preventDefault();
+            if (!isAiming || gameState !== GAME_STATE.AIMING) return;
+
+            isAiming = false;
+            document.getElementById('power-meter').style.display = 'none';
+            document.getElementById('power-percentage').style.display = 'none';
+
+            if (e.changedTouches.length > 0) {
+                const touch = e.changedTouches[0];
+                const rect = canvas.getBoundingClientRect();
+                aimEndX = touch.clientX - rect.left;
+                aimEndY = touch.clientY - rect.top;
+
+                // Check if this is a tap (very short distance)
+                const dx = aimEndX - aimStartX;
+                const dy = aimEndY - aimStartY;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                if (distance < 10) {
+                    // Tap to shoot with minimal power
+                    const power = 1; // Minimal power
+                    const cueBall = balls[0];
+                    if (cueBall.active) {
+                        // Set a random direction for tap shots
+                        const angle = Math.random() * Math.PI * 2;
+                        cueBall.vx = Math.cos(angle) * power;
+                        cueBall.vy = Math.sin(angle) * power;
+
+                        shotCount++;
+                        document.getElementById('shot-counter').textContent = 'Shots: ' + shotCount;
+                        gameState = GAME_STATE.SIMULATING;
+                    }
+                } else {
+                    // Drag to aim and shoot
+                    shootCueBall();
+                }
+            }
+        }
+
+        // Handle window resize event
+        function handleResize() {
+            setupCanvas();
+        }
+
+        // Handle device orientation change
+        function handleOrientationChange() {
+            setupCanvas();
+        }
+
+        // Shoot the cue ball
+        function shootCueBall() {
+            const cueBall = balls[0];
+            if (!cueBall.active) return;
+
+            const dx = aimStartX - aimEndX;
+            const dy = aimStartY - aimEndY;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+
+            if (distance < 5) return; // Minimum drag distance
+
+            const power = Math.min(distance / 10, MAX_POWER);
+
+            // Set velocity based on drag direction and power
+            // Note: We use (start - end) to get the correct direction
+            cueBall.vx = dx / distance * power;
+            cueBall.vy = dy / distance * power;
+
+            // Increment shot counter
+            shotCount++;
+            document.getElementById('shot-counter').textContent = 'Shots: ' + shotCount;
+
+            // Change game state
+            gameState = GAME_STATE.SIMULATING;
+        }
+
+        // Update ball positions and check collisions
+        function updateBalls(deltaTime) {
+            if (gameState !== GAME_STATE.SIMULATING) return;
+
+            let allStopped = true;
+            let activeBalls = 0;
+            const dt = deltaTime / 16.67; // Normalize to 60fps (16.67ms per frame)
+            const maxVelocity = 30; // Maximum velocity before time-step splitting
+            let stepSplits = 0;
+
+            // Update spatial grid for collision detection
+            updateSpatialGrid();
+
+            // Update positions and apply friction with time-step splitting for high velocities
+            for (const ball of balls) {
+                if (!ball.active) continue;
+                activeBalls++;
+
+                // Calculate velocity magnitude
+                const velocityMagnitude = Math.sqrt(ball.vx * ball.vx + ball.vy * ball.vy);
+
+                // Apply time-step splitting for high velocities to prevent tunneling
+                let steps = 1;
+                if (velocityMagnitude > maxVelocity) {
+                    steps = Math.ceil(velocityMagnitude / maxVelocity);
+                    stepSplits += steps - 1;
+                }
+
+                // Smaller time step for each sub-step
+                const subDt = dt / steps;
+
+                for (let step = 0; step < steps; step++) {
+                    // Update position with smaller time step
+                    ball.x += ball.vx * subDt;
+                    ball.y += ball.vy * subDt;
+
+                    // Apply rolling friction (proportional to velocity)
+                    const frictionFactor = Math.pow(FRICTION, subDt);
+                    ball.vx *= frictionFactor;
+                    ball.vy *= frictionFactor;
+                }
+
+                // Check if ball is still moving
+                if (Math.abs(ball.vx) > 0.05 || Math.abs(ball.vy) > 0.05) {
+                    allStopped = false;
+                } else {
+                    // Clamp minimal velocities to zero to prevent jitter
+                    ball.vx = 0;
+                    ball.vy = 0;
+                }
+
+                // Check for pocket collisions
+                checkPocketCollision(ball);
+
+                // Check for cushion collisions
+                checkCushionCollision(ball);
+            }
+
+            // Check for ball-to-ball collisions with spatial grid optimization
+            const collisionIterations = 3;
+            for (let iter = 0; iter < collisionIterations; iter++) {
+                // Check for ball-to-ball collisions using spatial grid
+                for (const ball of balls) {
+                    if (!ball.active) continue;
+
+                    // Get grid cells this ball occupies
+                    const gridX = Math.floor(ball.x / GRID_SIZE);
+                    const gridY = Math.floor(ball.y / GRID_SIZE);
+
+                    // Check neighboring cells for potential collisions
+                    for (let x = gridX - 1; x <= gridX + 1; x++) {
+                        for (let y = gridY - 1; y <= gridY + 1; y++) {
+                            const cellKey = `${x},${y}`;
+                            if (spatialGrid[cellKey]) {
+                                for (const otherBall of spatialGrid[cellKey]) {
+                                    if (ball !== otherBall && ball.active && otherBall.active) {
+                                        checkBallCollision(ball, otherBall);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Check if all balls have stopped
+            if (allStopped && gameState === GAME_STATE.SIMULATING) {
+                gameState = GAME_STATE.AIMING;
+                checkGameStatus();
+            }
+
+            // Update UI
+            document.getElementById('balls-remaining').textContent = 'Balls: ' + activeBalls;
+
+            // Store debug info
+            window.debugInfo = {
+                fps: fps,
+                ballCount: activeBalls,
+                stepSplits: stepSplits,
+                state: gameState
+            };
+        }
+
+        // Check if ball is in a pocket with improved capture mechanics
+        function checkPocketCollision(ball) {
+            for (const pocket of pockets) {
+                const dx = ball.x - pocket.x;
+                const dy = ball.y - pocket.y;
+                const distance = Math.sqrt(dx * dx + dy * dy);
+
+                // Use capture radius that's significantly larger than pocket radius for satisfying gameplay
+                const captureRadius = pocket.radius * 1.8;
+
+                // Check if ball is within capture radius
+                if (distance < captureRadius) {
+                    // If ball is within pocket radius, pocket it immediately
+                    if (distance < pocket.radius) {
+                        pocketBall(ball);
+                        return;
+                    }
+
+                    // Otherwise, apply funneling effect to guide ball into pocket
+                    if (distance < captureRadius) {
+                        // Calculate direction to pocket center
+                        const dirX = -dx / distance;
+                        const dirY = -dy / distance;
+
+                        // Apply much stronger force towards pocket for dramatic snappy entry
+                        const funnelStrength = 0.8 * (1 - distance / captureRadius);
+                        ball.vx += dirX * funnelStrength;
+                        ball.vy += dirY * funnelStrength;
+                    }
+                }
+            }
+        }
+
+        // Helper function to pocket a ball
+        function pocketBall(ball) {
+            if (!ball.active) return;
+
+            ball.active = false;
+
+            // Play sound effect (not muted)
+            if (!isMuted) {
+                playSound('pocket');
+            }
+
+            // Check if cue ball was pocketed
+            if (ball.type === BALL_TYPES.CUE) {
+                // Player loses
+                showMessage('Game Over', 'You pocketed the cue ball!', true);
+            }
+
+            // Check if black ball was pocketed
+            if (ball.type === BALL_TYPES.BLACK) {
+                // Check if all solid and striped balls are pocketed
+                const solidBallsLeft = balls.filter(b =>
+                    b.type === BALL_TYPES.SOLID && b.active
+                ).length;
+                const stripedBallsLeft = balls.filter(b =>
+                    b.type === BALL_TYPES.STRIPE && b.active
+                ).length;
+
+                if (solidBallsLeft === 0 && stripedBallsLeft === 0) {
+                    // Player wins
+                    showMessage('You Win!', 'Congratulations! You cleared the table!', false);
+                } else {
+                    // Player loses
+                    showMessage('Game Over', 'You pocketed the black ball too early!', true);
+                }
+            }
+        }
+
+        // Check if ball hits a cushion with improved physics
+        function checkCushionCollision(ball) {
+            // Calculate ball edges
+            const left = ball.x - ball.radius;
+            const right = ball.x + ball.radius;
+            const top = ball.y - ball.radius;
+            const bottom = ball.y + ball.radius;
+
+            // Left cushion
+            if (left < CUSHION_WIDTH) {
+                // Position correction
+                ball.x = CUSHION_WIDTH + ball.radius;
+
+                // Velocity reflection with restitution
+                if (ball.vx < 0) {
+                    ball.vx = -ball.vx * RESTITUTION;
+                }
+            }
+
+            // Right cushion
+            if (right > TABLE_WIDTH - CUSHION_WIDTH) {
+                // Position correction
+                ball.x = TABLE_WIDTH - CUSHION_WIDTH - ball.radius;
+
+                // Velocity reflection with restitution
+                if (ball.vx > 0) {
+                    ball.vx = -ball.vx * RESTITUTION;
+                }
+            }
+
+            // Top cushion
+            if (top < CUSHION_WIDTH) {
+                // Position correction
+                ball.y = CUSHION_WIDTH + ball.radius;
+
+                // Velocity reflection with restitution
+                if (ball.vy < 0) {
+                    ball.vy = -ball.vy * RESTITUTION;
+                }
+            }
+
+            // Bottom cushion
+            if (bottom > TABLE_HEIGHT - CUSHION_WIDTH) {
+                // Position correction
+                ball.y = TABLE_HEIGHT - CUSHION_WIDTH - ball.radius;
+
+                // Velocity reflection with restitution
+                if (ball.vy > 0) {
+                    ball.vy = -ball.vy * RESTITUTION;
+                }
+            }
+        }
+
+        // Check if two balls collide with improved physics
+        function checkBallCollision(ball1, ball2) {
+            const dx = ball2.x - ball1.x;
+            const dy = ball2.y - ball1.y;
+            const distance = Math.sqrt(dx * dx + dy * dy);
+            const minDistance = ball1.radius + ball2.radius;
+
+            // Check if balls are colliding
+            if (distance < minDistance) {
+                // Play sound effect (not muted)
+                if (!isMuted) {
+                    playSound('collision');
+                }
+
+                // Calculate collision normal
+                const nx = dx / distance;
+                const ny = dy / distance;
+
+                // Calculate relative velocity
+                const rvx = ball2.vx - ball1.vx;
+                const rvy = ball2.vy - ball1.vy;
+
+                // Calculate velocity along the normal
+                const velocityAlongNormal = rvx * nx + rvy * ny;
+
+                // Do not resolve if velocities are separating
+                if (velocityAlongNormal > 0) return;
+
+                // Calculate impulse scalar
+                const restitution = RESTITUTION; // Increased restitution for more bouncy collisions
+                const impulseScalar = -(1 + restitution) * velocityAlongNormal;
+                const impulseScalarDivided = impulseScalar / 2; // Equal mass assumption
+
+                // Apply impulse
+                ball1.vx -= impulseScalarDivided * nx;
+                ball1.vy -= impulseScalarDivided * ny;
+                ball2.vx += impulseScalarDivided * nx;
+                ball2.vy += impulseScalarDivided * ny;
+
+                // Positional correction to prevent sinking
+                const percent = 0.2; // Penetration percentage to correct
+                const slop = 0.01; // Minimum penetration amount to correct
+                const penetration = minDistance - distance;
+
+                // Only apply correction if there's significant penetration
+                if (penetration > slop) {
+                    const correctionPercent = penetration / minDistance * percent;
+                    const correctionX = correctionPercent * nx;
+                    const correctionY = correctionPercent * ny;
+
+                    // Apply positional correction
+                    const totalMass = 2; // Equal mass assumption
+                    ball1.x -= correctionX * (ball2.radius / totalMass);
+                    ball1.y -= correctionY * (ball2.radius / totalMass);
+                    ball2.x += correctionX * (ball1.radius / totalMass);
+                    ball2.y += correctionY * (ball1.radius / totalMass);
+                }
+            }
+        }
+
+        // Rotate a point by an angle
+        function rotate(x, y, angle) {
+            return {
+                x: x * Math.cos(angle) - y * Math.sin(angle),
+                y: x * Math.sin(angle) + y * Math.cos(angle)
+            };
+        }
+
+        // Check game status
+        function checkGameStatus() {
+            // Check if all balls (solid, striped, and black) are pocketed
+            const solidBallsLeft = balls.filter(b =>
+                b.type === BALL_TYPES.SOLID && b.active
+            ).length;
+            const stripedBallsLeft = balls.filter(b =>
+                b.type === BALL_TYPES.STRIPE && b.active
+            ).length;
+            const blackBallLeft = balls.filter(b =>
+                b.type === BALL_TYPES.BLACK && b.active
+            ).length;
+
+            if (solidBallsLeft === 0 && stripedBallsLeft === 0 && blackBallLeft === 0) {
+                showMessage('You Win!', 'Congratulations! You cleared the table!', false);
+            }
+        }
+
+        // Show message dialog
+        function showMessage(title, text, isGameOver) {
+            document.getElementById('message-title').textContent = title;
+            document.getElementById('message-text').textContent = text;
+            document.getElementById('message').style.display = 'block';
+
+            if (isGameOver) {
+                document.getElementById('message-btn').textContent = 'Try Again';
+            } else {
+                document.getElementById('message-btn').textContent = 'Play Again';
+            }
+
+            // Update best shots if it's a win
+            if (title === 'You Win!') {
+                updateBestShots();
+            }
+        }
+
+        // Hide message dialog
+        function hideMessage() {
+            document.getElementById('message').style.display = 'none';
+        }
+
+        // Reset the game
+        function resetGame() {
+            hideMessage();
+            shotCount = 0;
+            document.getElementById('shot-counter').textContent = 'Shots: ' + shotCount;
+            createBalls();
+            gameState = GAME_STATE.AIMING;
+        }
+
+        // Toggle mute
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('mute-btn').textContent = 'Mute: ' + (isMuted ? 'ON' : 'OFF');
+        }
+
+        // Play sound effect
+        function playSound(type) {
+            if (isMuted) return;
+
+            const audio = new Audio(SOUNDS[type]);
+            audio.volume = 0.3;
+
+            // Try to play the sound, fallback to silent if not supported
+            try {
+                audio.play().catch(e => console.log('Audio play failed:', e));
+            } catch (e) {
+                console.log('Audio error:', e);
+            }
+        }
+
+        // Update spatial grid for collision detection
+        function updateSpatialGrid() {
+            // Clear grid
+            spatialGrid = {};
+
+            // Add each ball to the appropriate grid cells
+            for (const ball of balls) {
+                if (!ball.active) continue;
+
+                // Calculate grid position
+                const gridX = Math.floor(ball.x / GRID_SIZE);
+                const gridY = Math.floor(ball.y / GRID_SIZE);
+
+                // Add ball to grid cell
+                const cellKey = `${gridX},${gridY}`;
+                if (!spatialGrid[cellKey]) {
+                    spatialGrid[cellKey] = [];
+                }
+                spatialGrid[cellKey].push(ball);
+            }
+        }
+
+        // Initialize debug overlay
+        function initDebugOverlay() {
+            const debugDiv = document.createElement('div');
+            debugDiv.id = 'debug-overlay';
+            debugDiv.style.position = 'absolute';
+            debugDiv.style.top = '10px';
+            debugDiv.style.right = '10px';
+            debugDiv.style.backgroundColor = 'rgba(0, 0, 0, 0.7)';
+            debugDiv.style.padding = '10px';
+            debugDiv.style.borderRadius = '5px';
+            debugDiv.style.color = '#fff';
+            debugDiv.style.fontFamily = 'monospace';
+            debugDiv.style.fontSize = '12px';
+            debugDiv.style.display = 'none';
+            debugDiv.style.zIndex = 1000;
+            debugDiv.innerHTML = `
+                <div>FPS: <span id="fps">0</span></div>
+                <div>Balls: <span id="ball-count">0</span></div>
+                <div>Step Splits: <span id="step-splits">0</span></div>
+                <div>State: <span id="game-state">AIMING</span></div>
+                <div>Best Shots: <span id="best-shots">-</span></div>
+            `;
+            document.getElementById('game-container').appendChild(debugDiv);
+
+            // Update best shots display
+            if (bestShots) {
+                document.getElementById('best-shots').textContent = bestShots;
+            }
+        }
+
+        // Draw the game
+        function draw() {
+            // Clear canvas
+            ctx.fillStyle = '#1a5c1a';
+            ctx.fillRect(0, 0, TABLE_WIDTH, TABLE_HEIGHT);
+
+            // Draw felt texture
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.03)';
+            for (let i = 0; i < TABLE_WIDTH; i += 4) {
+                for (let j = 0; j < TABLE_HEIGHT; j += 4) {
+                    if ((i + j) % 8 === 0) {
+                        ctx.fillRect(i, j, 2, 2);
+                    }
+                }
+            }
+
+            // Draw table cushions
+            ctx.fillStyle = '#8B4513';
+            // Top cushion
+            ctx.fillRect(0, 0, TABLE_WIDTH, CUSHION_WIDTH);
+            // Bottom cushion
+            ctx.fillRect(0, TABLE_HEIGHT - CUSHION_WIDTH, TABLE_WIDTH, CUSHION_WIDTH);
+            // Left cushion
+            ctx.fillRect(0, 0, CUSHION_WIDTH, TABLE_HEIGHT);
+            // Right cushion
+            ctx.fillRect(TABLE_WIDTH - CUSHION_WIDTH, 0, CUSHION_WIDTH, TABLE_HEIGHT);
+
+            // Draw pockets
+            ctx.fillStyle = '#000';
+            for (const pocket of pockets) {
+                ctx.beginPath();
+                ctx.arc(pocket.x, pocket.y, pocket.radius, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // Draw balls
+            for (const ball of balls) {
+                if (!ball.active) continue;
+
+                // Draw ball shadow
+                ctx.beginPath();
+                ctx.ellipse(ball.x, ball.y + ball.radius * 0.8, ball.radius * 0.8, ball.radius * 0.3, 0, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(0, 0, 0, 0.3)';
+                ctx.fill();
+
+                // Draw ball
+                ctx.beginPath();
+                ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+                ctx.fillStyle = ball.color;
+                ctx.fill();
+                
+                // Draw stripes for striped balls
+                if (ball.type === BALL_TYPES.STRIPE) {
+                    ctx.beginPath();
+                    ctx.arc(ball.x, ball.y, ball.radius * 0.7, 0, Math.PI * 2);
+                    ctx.fillStyle = ball.stripeColor;
+                    ctx.fill();
+                }
+
+                // Add highlight to ball
+                ctx.beginPath();
+                ctx.arc(ball.x - ball.radius * 0.3, ball.y - ball.radius * 0.3, ball.radius * 0.4, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                ctx.fill();
+
+                // Draw ball number background circle (except for cue ball)
+                if (ball.type !== BALL_TYPES.CUE) {
+                    ctx.beginPath();
+                    ctx.arc(ball.x, ball.y, ball.radius * 0.6, 0, Math.PI * 2);
+                    ctx.fillStyle = ball.type === BALL_TYPES.BLACK ? '#000' : 'rgba(255, 255, 255, 0.7)';
+                    ctx.fill();
+                    
+                    // Draw number background circle for striped balls
+                    if (ball.type === BALL_TYPES.STRIPE) {
+                        ctx.beginPath();
+                        ctx.arc(ball.x, ball.y, ball.radius * 0.6, 0, Math.PI * 2);
+                        ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+                        ctx.fill();
+                    }
+
+                    // Draw ball number
+                    if (ball.type === BALL_TYPES.BLACK) {
+                        ctx.fillStyle = '#fff';
+                    } else if (ball.type === BALL_TYPES.STRIPE) {
+                        ctx.fillStyle = '#fff';
+                    } else {
+                        ctx.fillStyle = '#000';
+                    }
+                    ctx.font = 'bold 10px Arial';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(ball.number, ball.x, ball.y);
+                }
+            }
+
+            // Draw aiming guide
+            if (isAiming && gameState === GAME_STATE.AIMING) {
+                const cueBall = balls[0];
+                if (cueBall.active) {
+                    // Calculate aim direction
+                    const dx = aimStartX - aimEndX;
+                    const dy = aimStartY - aimEndY;
+                    const distance = Math.sqrt(dx * dx + dy * dy);
+                    const normalizedDx = dx / distance;
+                    const normalizedDy = dy / distance;
+
+                    // Draw aim line with collision preview
+                    ctx.beginPath();
+                    ctx.moveTo(cueBall.x, cueBall.y);
+
+                    // Find first ball in aim direction
+                    let collisionPoint = null;
+                    let collisionBall = null;
+                    const maxDistance = 300;
+
+                    // Use spatial grid for collision detection
+                    const cueGridX = Math.floor(cueBall.x / GRID_SIZE);
+                    const cueGridY = Math.floor(cueBall.y / GRID_SIZE);
+
+                    // Check a wider area for potential collisions
+                    for (let x = cueGridX - 3; x <= cueGridX + 3; x++) {
+                        for (let y = cueGridY - 3; y <= cueGridY + 3; y++) {
+                            const cellKey = `${x},${y}`;
+                            if (spatialGrid[cellKey]) {
+                                for (const ball of spatialGrid[cellKey]) {
+                                    if (!ball.active || ball === cueBall) continue;
+
+                                    // Simple line-circle intersection
+                                    const toBallX = ball.x - cueBall.x;
+                                    const toBallY = ball.y - cueBall.y;
+
+                                    // Project ball position onto aim direction
+                                    const projLength = toBallX * normalizedDx + toBallY * normalizedDy;
+
+                                    // Only consider balls in front of cue ball
+                                    if (projLength > 0) {
+                                        // Find closest point on line to ball center
+                                        const closestX = cueBall.x + normalizedDx * projLength;
+                                        const closestY = cueBall.y + normalizedDy * projLength;
+
+                                        // Distance from ball center to line
+                                        const distToLine = Math.sqrt(
+                                            Math.pow(closestX - ball.x, 2) +
+                                            Math.pow(closestY - ball.y, 2)
+                                        );
+
+                                        // Check if ball intersects with aim line
+                                        if (distToLine <= ball.radius && projLength < maxDistance) {
+                                            // Calculate intersection point
+                                            const intersectDist = projLength - Math.sqrt(
+                                                Math.pow(ball.radius, 2) - Math.pow(distToLine, 2)
+                                            );
+
+                                            const intersectX = cueBall.x + normalizedDx * intersectDist;
+                                            const intersectY = cueBall.y + normalizedDy * intersectDist;
+
+                                            // Check if this is the closest collision
+                                            if (!collisionPoint || intersectDist < collisionPoint.dist) {
+                                                collisionPoint = { x: intersectX, y: intersectY, dist: intersectDist };
+                                                collisionBall = ball;
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Draw aim line up to collision or max distance
+                    let lineEndX, lineEndY;
+                    if (collisionPoint) {
+                        // Draw line to collision point
+                        lineEndX = collisionPoint.x;
+                        lineEndY = collisionPoint.y;
+
+                        // No highlighting - just draw the line
+                    } else {
+                        // Draw line to max distance
+                        const lineLength = Math.min(distance, maxDistance);
+                        lineEndX = cueBall.x + normalizedDx * lineLength;
+                        lineEndY = cueBall.y + normalizedDy * lineLength;
+                    }
+
+                    // Draw dotted aim line
+                    ctx.lineTo(lineEndX, lineEndY);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.5)';
+                    ctx.lineWidth = 2;
+                    ctx.setLineDash([5, 5]);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+
+                    // Power indicator removed for cleaner UI
+                }
+            }
+
+            // Draw debug overlay if enabled
+            if (showDebug) {
+                drawDebugOverlay();
+            }
+        }
+
+        // Main game loop
+        function gameLoop(currentTime) {
+            // Calculate delta time
+            const deltaTime = currentTime - lastTime;
+            lastTime = currentTime;
+
+            // Calculate FPS
+            frameCount++;
+            if (currentTime - lastFpsUpdate >= 1000) {
+                fps = Math.round(frameCount * 1000 / (currentTime - lastFpsUpdate));
+                frameCount = 0;
+                lastFpsUpdate = currentTime;
+            }
+
+            // Update game state
+            updateBalls(deltaTime);
+
+            // Draw everything
+            draw();
+
+            // Continue the game loop
+            requestAnimationFrame(gameLoop);
+        }
+
+        // Draw debug overlay
+        function drawDebugOverlay() {
+            if (!window.debugInfo) return;
+
+            // Update debug overlay text
+            document.getElementById('fps').textContent = window.debugInfo.fps;
+            document.getElementById('ball-count').textContent = window.debugInfo.ballCount;
+            document.getElementById('step-splits').textContent = window.debugInfo.stepSplits;
+            document.getElementById('game-state').textContent = window.debugInfo.state;
+
+            // Update best shots display
+            if (bestShots) {
+                document.getElementById('best-shots').textContent = bestShots;
+            }
+
+            // Show/hide debug overlay based on showDebug flag
+            document.getElementById('debug-overlay').style.display = showDebug ? 'block' : 'none';
+        }
+
+        // Start the game when the page loads
+        window.onload = init;
+
+        // Additional functions
+
+        // Set up start screen
+        function setupStartScreen() {
+            // Already set in HTML, but we can add any additional initialization here
+        }
+
+        // Start the game
+        function startGame() {
+            document.getElementById('start-screen').style.display = 'none';
+            gameState = GAME_STATE.AIMING;
+        }
+
+        // Show instructions
+        function showInstructions() {
+            document.getElementById('start-screen').innerHTML = `
+                <h2>How to Play</h2>
+                <p>Drag from the cue ball to aim and set power. Release to shoot.</p>
+                <p>Tap the cue ball for a random direction shot with minimal power.</p>
+                <p>Goal: Pocket all colored balls and then the black ball to win!</p>
+                <p>Controls: P - Pause | M - Mute | R - Reset | D - Debug</p>
+                <button id="back-btn">Back</button>
+            `;
+
+            document.getElementById('back-btn').addEventListener('click', () => {
+                location.reload(); // Reload to reset start screen
+            });
+        }
+
+        // Toggle pause
+        function togglePause() {
+            if (gameState === GAME_STATE.AIMING) {
+                showPauseScreen();
+            } else if (gameState === GAME_STATE.PAUSED) {
+                hidePauseScreen();
+            }
+        }
+
+        // Show pause screen
+        function showPauseScreen() {
+            gameState = GAME_STATE.PAUSED;
+            document.getElementById('pause-screen').style.display = 'block';
+            updateDebugToggle();
+        }
+
+        // Hide pause screen
+        function hidePauseScreen() {
+            if (gameState === GAME_STATE.PAUSED) {
+                gameState = GAME_STATE.AIMING;
+            }
+            document.getElementById('pause-screen').style.display = 'none';
+        }
+
+        // Toggle debug mode
+        function toggleDebug() {
+            showDebug = !showDebug;
+            updateDebugToggle();
+        }
+
+        // Update debug toggle button text
+        function updateDebugToggle() {
+            const debugBtn = document.getElementById('debug-toggle');
+            if (debugBtn) {
+                debugBtn.textContent = `Debug Mode: ${showDebug ? 'ON' : 'OFF'}`;
+            }
+        }
+
+        // Update best shots
+        function updateBestShots() {
+            if (!bestShots || shotCount < parseInt(bestShots)) {
+                bestShots = shotCount;
+                localStorage.setItem('billiards-best-shots', bestShots);
+
+                // Update display
+                const bestShotsElement = document.getElementById('best-shots');
+                if (bestShotsElement) {
+                    bestShotsElement.textContent = bestShots;
+                }
+            }
+        }
+    </script>
+</body>
+
+</html>
